@@ -150,25 +150,29 @@
                 return;
             }
 
-            const response = await fetch("/members/1/borrow", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    isbn: isbn
-                })
-            });
+            try {
+                const response = await fetch("/members/1/borrow", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ isbn: isbn })
+                });
 
-            const result = await response.json();
+                const result = await response.json();
 
-            if (response.ok) {
-                await loadBooks();
-                message.textContent = "Book borrowed successfully";
-            } else {
-                message.textContent = result.error;
+                if (response.ok) {
+                    await loadBooks();
+                    message.textContent = "Book borrowed successfully";
+                } else {
+                    message.textContent = result.error;
+                }
+
+            } catch (error) {
+                message.textContent = "Error borrowing book";
             }
         }
+
 
         // Load books when page opens
         loadBooks();
