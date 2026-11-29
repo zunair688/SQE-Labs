@@ -1,3 +1,4 @@
+import os
 import time
 from flask import Flask, jsonify, request, render_template
 from libraryhub.library import Book, Library, validate_isbn
@@ -48,6 +49,17 @@ def get_request_data():
 @app.route("/")
 def home():
     return render_template("index.html")
+
+
+if os.getenv("ENABLE_TEST_RESET") == "true":
+
+    @app.route("/test/reset", methods=["POST"])
+    def reset_test_data():
+        library.catalog.clear()
+        library.loans.clear()
+
+        return jsonify({"message": "Test data reset"}), 200
+
 
 # 1. Add a new book
 @app.route("/books", methods=["POST"])
@@ -116,6 +128,7 @@ def get_book(isbn):
 # 4. Borrow a book
 @app.route("/members/<member_id>/borrow", methods=["POST"])
 def borrow_book(member_id):
+
     if member_id not in members:
         return jsonify({"error": "Member not found"}), 404
 
@@ -140,11 +153,20 @@ def borrow_book(member_id):
     current_loans = library.loans.get(member_id, [])
 
     if len(current_loans) >= library.MAX_BOOKS:
-        return jsonify({"error": "Member cannot borrow more than 5 books"}), 400
+        return jsonify({
+            "error": "Member cannot borrow more than 5 books"
+        }), 400
 
+    # Artificial delay for Selenium explicit wait experiment
     time.sleep(1)
 
-    library.borrow_book(member_id, isbn)
+    try:
+        library.borrow_book(member_id, isbn)
+
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+
+    # Decrease copies only after successful borrowing
     book.available_copies -= 1
 
     return jsonify({
@@ -157,6 +179,7 @@ def borrow_book(member_id):
 # 5. Return a book
 @app.route("/members/<member_id>/return", methods=["POST"])
 def return_book(member_id):
+
     if member_id not in members:
         return jsonify({"error": "Member not found"}), 404
 
@@ -178,7 +201,9 @@ def return_book(member_id):
     current_loans = library.loans.get(member_id, [])
 
     if isbn not in current_loans:
-        return jsonify({"error": "Member has not borrowed this book"}), 400
+        return jsonify({
+            "error": "Member has not borrowed this book"
+        }), 400
 
     current_loans.remove(isbn)
     book.available_copies += 1
@@ -193,6 +218,7 @@ def return_book(member_id):
 # 6. Get member fines
 @app.route("/members/<member_id>/fines", methods=["GET"])
 def get_fines(member_id):
+
     if member_id not in members:
         return jsonify({"error": "Member not found"}), 404
 
