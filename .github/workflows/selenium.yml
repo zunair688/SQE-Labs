@@ -14,6 +14,10 @@ jobs:
   selenium-tests:
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: lab01/sqe-library-management
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,10 +41,13 @@ jobs:
           for i in {1..30}; do
             if curl -fsS http://127.0.0.1:5000/books; then
               echo "Flask server is ready"
-              break
+              exit 0
             fi
             sleep 1
           done
+          echo "Flask server failed to start"
+          cat server.log
+          exit 1
 
       - name: Run Selenium tests
         env:
