@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LibraryHub</title>
+</head>
+<body>
+
+    <h1>LibraryHub</h1>
+
+    <h2>Add New Book</h2>
+
+    <form id="book-form">
+        <input type="text" id="title-input" placeholder="Book Title">
+        <input type="text" id="isbn-input" placeholder="13-digit ISBN">
+        <input type="text" id="author-input" placeholder="Author">
+        <input type="number" id="copies-input" placeholder="Available Copies" min="0">
+
+        <button type="submit" id="add-btn">Add Book</button>
+    </form>
+
+    <p id="message"></p>
+
+    <h2>Book Catalog</h2>
+
+    <table border="1" cellpadding="8">
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>ISBN</th>
+                <th>Author</th>
+                <th>Available Copies</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody id="books-table">
+        </tbody>
+    </table>
+
+    <script>
+        const form = document.getElementById("book-form");
+        const message = document.getElementById("message");
+        const booksTable = document.getElementById("books-table");
+
+        // Load books from API
+        async function loadBooks() {
+            const response = await fetch("/books");
+            const books = await response.json();
+
+            booksTable.innerHTML = "";
+
+            books.forEach(book => {
+                addBookRow(book);
+            });
+        }
+
+        // Add a book row in table
+        function addBookRow(book) {
+            const row = document.createElement("tr");
+            row.id = "row-" + book.isbn;
+
+            const titleCell = document.createElement("td");
+            titleCell.textContent = book.title;
+
+            const isbnCell = document.createElement("td");
+            isbnCell.textContent = book.isbn;
+
+            const authorCell = document.createElement("td");
+            authorCell.textContent = book.author;
+
+            const copiesCell = document.createElement("td");
+            copiesCell.id = "copies-" + book.isbn;
+            copiesCell.textContent = book.available_copies;
+
+            const actionCell = document.createElement("td");
+            const borrowButton = document.createElement("button");
+
+            borrowButton.id = "borrow-btn-" + book.isbn;
+            borrowButton.textContent = "Borrow";
+
+            borrowButton.addEventListener("click", function () {
+                borrowBook(book.isbn);
+            });
+
+            actionCell.appendChild(borrowButton);
+
+            row.appendChild(titleCell);
+            row.appendChild(isbnCell);
+            row.appendChild(authorCell);
+            row.appendChild(copiesCell);
+            row.appendChild(actionCell);
+
+            booksTable.appendChild(row);
+        }
+
+        // Add book using API
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const title = document.getElementById("title-input").value.trim();
+            const isbn = document.getElementById("isbn-input").value.trim();
+            const author = document.getElementById("author-input").value.trim();
+            const copies = document.getElementById("copies-input").value;
+
+            // Frontend validation
+            if (title === "") {
+                message.textContent = "Title is required";
+                return;
+            }
+
+            if (author === "" || !/^\d{13}$/.test(isbn) || copies === "") {
+                message.textContent = "Please enter valid book details";
+                return;
+            }
+
+            const response = await fetch("/books", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    title: title,
+                    isbn: isbn,
+                    author: author,
+                    available_copies: Number(copies)
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                addBookRow(result);
+                message.textContent = "Book added successfully";
+                form.reset();
+            } else {
+                message.textContent = result.error;
+            }
+        });
+
+        // Borrow a book using API
+        async function borrowBook(isbn) {
+            const copiesCell = document.getElementById("copies-" + isbn);
+            const availableCopies = Number(copiesCell.textContent);
+
+            if (availableCopies <= 0) {
+                message.textContent = "No copies available";
+                return;
+            }
+
+            const response = await fetch("/members/1/borrow", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    isbn: isbn
+                })
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                await loadBooks();
+                message.textContent = "Book borrowed successfully";
+            } else {
+                message.textContent = result.error;
+            }
+        }
+
+        // Load books when page opens
+        loadBooks();
+    </script>
+
+</body>
+</html>

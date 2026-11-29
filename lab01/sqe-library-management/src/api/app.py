@@ -1,8 +1,8 @@
-
-from flask import Flask, jsonify, request
+import time
+from flask import Flask, jsonify, request, render_template
 from libraryhub.library import Book, Library, validate_isbn
 
-app = Flask(__name__)
+app = Flask(__name__, template_folder="../webapp/templates")
 
 library = Library()
 
@@ -44,6 +44,10 @@ def get_request_data():
 
     return data
 
+
+@app.route("/")
+def home():
+    return render_template("index.html")
 
 # 1. Add a new book
 @app.route("/books", methods=["POST"])
@@ -138,6 +142,8 @@ def borrow_book(member_id):
     if len(current_loans) >= library.MAX_BOOKS:
         return jsonify({"error": "Member cannot borrow more than 5 books"}), 400
 
+    time.sleep(1)
+
     library.borrow_book(member_id, isbn)
     book.available_copies -= 1
 
@@ -197,4 +203,9 @@ def get_fines(member_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False,
+        use_reloader=False
+    )
